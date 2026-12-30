@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Matrisy — In Progress | matrisy.com</title>
+  <style>
+    :root {
+      --bg: #05080d;
+      --panel: rgba(9, 14, 22, 0.86);
+      --border: rgba(56, 189, 248, 0.16);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #22d3ee;
+      --emerald: #34d399;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100vh;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    #matrix-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      opacity: 0.22;
+      pointer-events: none;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(34, 211, 238, 0.09) 0%, rgba(5, 8, 13, 0.55) 52%, rgba(5, 8, 13, 0.94) 100%);
+    }
+
+    header, main, footer {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+    }
+
+    header {
+      padding-top: 1.1rem;
+      padding-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand-link {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      background: rgba(52, 211, 153, 0.08);
+      color: #a7f3d0;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: 0.5rem;
+      padding-bottom: 0.75rem;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 660px;
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 1.75rem 1.75rem 1.35rem;
+      text-align: center;
+      box-shadow:
+        0 24px 80px -24px rgba(0, 0, 0, 0.85),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .cube-stage {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 1.1rem;
+      padding: 0.8rem 1.2rem;
+      border-radius: 14px;
+      background: rgba(2, 6, 12, 0.72);
+      border: 1px solid rgba(34, 211, 238, 0.14);
+      min-width: 240px;
+      max-width: 100%;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .cube-stage.dragging {
+      cursor: grabbing;
+      border-color: rgba(34, 211, 238, 0.55);
+      box-shadow: 0 0 34px -10px rgba(34, 211, 238, 0.5);
+    }
+
+    .cube-stage:hover {
+      border-color: rgba(34, 211, 238, 0.36);
+      box-shadow: 0 0 28px -12px rgba(34, 211, 238, 0.45);
+    }
+
+    #ascii-cube {
+      font-family: var(--mono);
+      font-size: clamp(0.5rem, 1.35vw, 0.7rem);
+      line-height: 1.04;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      text-shadow: 0 0 12px rgba(34, 211, 238, 0.32);
+      user-select: text;
+      white-space: pre;
+    }
+
+    .wordmark {
+      font-family: var(--mono);
+      font-size: clamp(1.75rem, 4.4vw, 2.4rem);
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #ffffff;
+      margin-bottom: 0.3rem;
+      padding-left: 0.2em;
+    }
+
+    .etymology {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--cyan);
+      letter-spacing: 0.04em;
+      margin-bottom: 0.9rem;
+    }
+
+    .etymology span {
+      color: var(--dim);
+    }
+
+    .headline {
+      font-size: clamp(1.02rem, 2.2vw, 1.22rem);
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 0.45rem;
+    }
+
+    .description {
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: var(--muted);
+      max-width: 48ch;
+      margin: 0 auto 1.25rem;
+    }
+
+    .notify-form {
+      display: flex;
+      gap: 0.6rem;
+      max-width: 420px;
+      margin: 0 auto 0.5rem;
+    }
+
+    .notify-input {
+      flex: 1;
+      min-width: 0;
+      padding: 0.68rem 0.95rem;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(5, 8, 13, 0.9);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-family: var(--sans);
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .notify-input::placeholder {
+      color: var(--dim);
+    }
+
+    .notify-input:focus {
+      border-color: var(--cyan);
+    }
+
+    .btn-primary {
+      padding: 0.68rem 1.2rem;
+      border-radius: 10px;
+      border: none;
+      background: var(--cyan);
+      color: #031018;
+      font-family: var(--sans);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      background: #67e8f9;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .form-feedback {
+      min-height: 1.1rem;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .form-feedback.error { color: #fb7185; }
+    .form-feedback.success { color: var(--emerald); }
+
+    .mailto-hint {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--dim);
+      margin-top: 0.35rem;
+    }
+
+    .mailto-hint a,
+    .form-feedback a {
+      color: var(--cyan);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    footer {
+      padding-top: 0.6rem;
+      padding-bottom: 1.1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--dim);
+    }
+
+    .email-copy {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      text-decoration: underline;
+      text-decoration-color: rgba(148, 163, 184, 0.35);
+      text-underline-offset: 3px;
+    }
+
+    .email-copy:hover {
+      color: var(--cyan);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 20;
+      padding: 0.6rem 0.95rem;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 520px) {
+      .card {
+        padding: 1.5rem 1.15rem 1.2rem;
+      }
+      .notify-form {
+        flex-direction: column;
+      }
+      footer {
+        justify-content: center;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="matrix-canvas" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header>
+    <a href="#top" class="brand-link">matrisy.com</a>
+    <div class="status-pill" aria-label="Site status: In progress">
+      <span class="pulse-dot" aria-hidden="true"></span>
+      <span>In Progress</span>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="card" aria-label="Matrisy coming soon">
+      <div class="cube-stage" id="cube-stage" tabindex="0" aria-label="Interactive ASCII cube logo. Drag to rotate or press arrow keys." title="Drag to rotate the cube">
+        <pre id="ascii-cube" aria-label="Matrisy ASCII cube logo"></pre>
+      </div>
+
+      <h1 class="wordmark">Matrisy</h1>
+      <p class="etymology"><span>[</span> ma·tri·sy <span>]</span> &middot; Malagasy for &ldquo;matrix&rdquo;</p>
+
+      <h2 class="headline">Our digital platform is under construction.</h2>
+      <p class="description">
+        We&rsquo;re crafting modern digital services built on precision, structure, and clean engineering. Leave your email to be notified when matrisy.com goes live.
+      </p>
+
+      <form class="notify-form" id="notify-form" novalidate>
+        <input
+          type="email"
+          id="email-input"
+          class="notify-input"
+          placeholder="you@domain.com"
+          aria-label="Email address for launch notification"
+          required
+        >
+        <button type="submit" class="btn-primary">Notify me</button>
+      </form>
+      <div id="form-feedback" class="form-feedback" role="status" aria-live="polite"></div>
+      <p class="mailto-hint">Or email us directly at <a href="mailto:hello@matrisy.com">hello@matrisy.com</a></p>
+    </section>
+  </main>
+
+  <footer>
+    <span>&copy; <span id="year">2026</span> Matrisy &middot; matrisy.com</span>
+    <a href="mailto:hello@matrisy.com" class="email-copy">hello@matrisy.com</a>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let cubeFrameId = null;
+    let matrixIntervalId = null;
+
+    // Interactive 3D ASCII Cube Renderer (slow ambient drift + drag inertia)
+    const cubeEl = document.getElementById('ascii-cube');
+    let angleA = 0.55;
+    let angleB = 0.72;
+    let angleC = 0.15;
+    let velA = 0;
+    let velB = 0;
+    let isDragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    const baseSpeedA = prefersReducedMotion ? 0 : 0.0055;
+    const baseSpeedB = prefersReducedMotion ? 0 : 0.0072;
+    const baseSpeedC = prefersReducedMotion ? 0 : 0.0018;
+
+    function renderCubeFrame() {
+      const width = 42;
+      const height = 18;
+      const buffer = new Array(width * height).fill(' ');
+      const zBuffer = new Array(width * height).fill(0);
+      const cubeWidth = 9.5;
+      const distanceFromCam = 48;
+      const K1 = 25;
+      const incrementSpeed = 0.7;
+
+      const sinA = Math.sin(angleA), cosA = Math.cos(angleA);
+      const sinB = Math.sin(angleB), cosB = Math.cos(angleB);
+      const sinC = Math.sin(angleC), cosC = Math.cos(angleC);
+
+      function calcX(i, j, k) {
+        return j * sinA * sinB * cosC - k * cosA * sinB * cosC +
+               j * cosA * sinC + k * sinA * sinC + i * cosB * cosC;
+      }
+      function calcY(i, j, k) {
+        return j * cosA * cosC + k * sinA * cosC -
+               j * sinA * sinB * sinC + k * cosA * sinB * sinC - i * cosB * sinC;
+      }
+      function calcZ(i, j, k) {
+        return k * cosA * cosB - j * sinA * cosB + i * sinB;
+      }
+
+      function plot(cx, cy, cz, ch) {
+        const x = calcX(cx, cy, cz);
+        const y = calcY(cx, cy, cz);
+        const z = calcZ(cx, cy, cz) + distanceFromCam;
+        if (z <= 0) return;
+        const ooz = 1 / z;
+        const xp = Math.floor(width / 2 + K1 * ooz * x * 1.9);
+        const yp = Math.floor(height / 2 + K1 * ooz * y * 0.88);
+        if (xp >= 0 && xp < width && yp >= 0 && yp < height) {
+          const idx = xp + yp * width;
+          if (ooz > zBuffer[idx]) {
+            zBuffer[idx] = ooz;
+            buffer[idx] = ch;
+          }
+        }
+      }
+
+      for (let cubeX = -cubeWidth; cubeX <= cubeWidth; cubeX += incrementSpeed) {
+        for (let cubeY = -cubeWidth; cubeY <= cubeWidth; cubeY += incrementSpeed) {
+          const edgeX = Math.abs(cubeX) > cubeWidth - 1.0;
+          const edgeY = Math.abs(cubeY) > cubeWidth - 1.0;
+          const edge = edgeX || edgeY;
+
+          plot(cubeX, cubeY, -cubeWidth, edge ? '#' : '@');
+          plot(cubeWidth, cubeY, cubeX, edge ? '#' : '$');
+          plot(-cubeWidth, cubeY, -cubeX, edge ? '#' : '~');
+          plot(-cubeX, cubeY, cubeWidth, edge ? '#' : ';');
+          plot(cubeX, -cubeWidth, -cubeY, edge ? '+' : '.');
+          plot(cubeX, cubeWidth, cubeY, edge ? '+' : ':');
+        }
+      }
+
+      let out = '';
+      for (let k = 0; k < width * height; k++) {
+        out += buffer[k];
+        if ((k + 1) % width === 0) out += '\n';
+      }
+      if (cubeEl) cubeEl.textContent = out;
+    }
+
+    function stepCube() {
+      if (!isDragging) {
+        angleA += baseSpeedA + velA;
+        angleB += baseSpeedB + velB;
+        angleC += baseSpeedC;
+        velA *= 0.94;
+        velB *= 0.94;
+        if (Math.abs(velA) < 0.0001) velA = 0;
+        if (Math.abs(velB) < 0.0001) velB = 0;
+      }
+      renderCubeFrame();
+      cubeFrameId = requestAnimationFrame(stepCube);
+    }
+
+    function startCube() {
+      if (cubeFrameId) cancelAnimationFrame(cubeFrameId);
+      cubeFrameId = requestAnimationFrame(stepCube);
+    }
+
+    // Subtle Matrix Rain Background
+    const canvas = document.getElementById('matrix-canvas');
+    const ctx = canvas ? canvas.getContext('2d') : null;
+    const chars = '01MATRISY+#.:';
+    const fontSize = 14;
+    let drops = [];
+
+    function resizeCanvas() {
+      if (!canvas) return;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const cols = Math.max(1, Math.floor(canvas.width / fontSize));
+      drops = Array.from({ length: cols }, () => Math.floor(Math.random() * (canvas.height / fontSize)));
+    }
+
+    function drawMatrix() {
+      if (!ctx || !canvas) return;
+      ctx.fillStyle = 'rgba(5, 8, 13, 0.08)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#22d3ee';
+      ctx.font = fontSize + 'px monospace';
+
+      for (let i = 0; i < drops.length; i++) {
+        const text = chars[Math.floor(Math.random() * chars.length)];
+        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+        }
+        drops[i]++;
+      }
+    }
+
+    function startMatrix() {
+      if (matrixIntervalId) clearInterval(matrixIntervalId);
+      if (!prefersReducedMotion) {
+        matrixIntervalId = setInterval(drawMatrix, 135);
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+document.addEventListener('DOMContentLoaded', () => {
+      const yearEl = document.getElementById('year');
+      if (yearEl) yearEl.textContent = new Date().getFullYear();
+
+      // Render initial cube frame & start slow ambient drift
+      renderCubeFrame();
+      startCube();
+
+      // Setup calm matrix rain canvas
+      resizeCanvas();
+      drawMatrix();
+      startMatrix();
+      window.addEventListener('resize', resizeCanvas);
+
+      // Interactive pointer drag & keyboard rotation on the cube
+      const stage = document.getElementById('cube-stage');
+      if (stage) {
+        stage.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          velA = 0;
+          velB = 0;
+          stage.classList.add('dragging');
+          if (stage.setPointerCapture) stage.setPointerCapture(e.pointerId);
+        });
+
+        stage.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          angleB += dx * 0.012;
+          angleA += dy * 0.012;
+          velB = dx * 0.004;
+          velA = dy * 0.004;
+          renderCubeFrame();
+        });
+
+        function endDrag() {
+          isDragging = false;
+          stage.classList.remove('dragging');
+        }
+
+        stage.addEventListener('pointerup', endDrag);
+        stage.addEventListener('pointercancel', endDrag);
+
+        stage.addEventListener('keydown', (e) => {
+          const step = 0.14;
+          if (e.key === 'ArrowLeft') { e.preventDefault(); velB = -0.025; angleB -= step; }
+          else if (e.key === 'ArrowRight') { e.preventDefault(); velB = 0.025; angleB += step; }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); velA = -0.025; angleA -= step; }
+          else if (e.key === 'ArrowDown') { e.preventDefault(); velA = 0.025; angleA += step; }
+          renderCubeFrame();
+        });
+      }
+
+      // Send email directly to hello@matrisy.com via mailto
+      const form = document.getElementById('notify-form');
+      const input = document.getElementById('email-input');
+      const feedback = document.getElementById('form-feedback');
+
+      form?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const value = input ? input.value.trim() : '';
+        if (!value || !value.includes('@') || !value.includes('.')) {
+          feedback.textContent = 'Please enter a valid email address.';
+          feedback.className = 'form-feedback error';
+          return;
+        }
+        const subject = encodeURIComponent('Launch notification — matrisy.com');
+        const body = encodeURIComponent(`Hello Matrisy team,
+
+Please notify me when matrisy.com launches.
+
+Email: ${value}`);
+        const mailtoUrl = `mailto:hello@matrisy.com?subject=${subject}&body=${body}`;
+
+        const link = document.createElement('a');
+        link.href = mailtoUrl;
+        link.click();
+
+        feedback.innerHTML = '';
+        feedback.appendChild(document.createTextNode('Opening your email app to message '));
+        const directLink = document.createElement('a');
+        directLink.href = mailtoUrl;
+        directLink.textContent = 'hello@matrisy.com';
+        feedback.appendChild(directLink);
+        feedback.appendChild(document.createTextNode('.'));
+        feedback.className = 'form-feedback success';
+        showToast('Ready to email hello@matrisy.com');
+      });
+    });
+  </script>
+</body>
+</html>
